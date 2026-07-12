@@ -1,2 +1,19 @@
+# Environment
 .env
+.env.backup
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Logs
+storage/logs/
+*.log
+
+# IDE / editors
 .idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

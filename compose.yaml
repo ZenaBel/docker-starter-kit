@@ -1,0 +1,135 @@
+x-php-app: &php-app
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+  user: ${UID}:${GID}
+  restart: unless-stopped
+  volumes:
+    - ./:/var/www
+    - ./docker/php/php.ini:/usr/local/etc/php/conf.d/php.ini
+  env_file:
+    - .env
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  nginx:
+    image: nginx:stable-alpine
+    container_name: ${APP_NAME}-nginx
+    restart: unless-stopped
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./storage/logs/nginx/:/var/log/nginx/
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - web
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost/up" ]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  app:
+    <<: *php-app
+    container_name: ${APP_NAME}-php
+    networks:
+      - web
+      - db
+    healthcheck:
+      test: [ "CMD-SHELL", "nc -z 127.0.0.1 9000 || exit 1" ]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  queue:
+    <<: *php-app
+    container_name: ${APP_NAME}-queue
+    command: php artisan queue:work --sleep=3 --tries=3
+    networks:
+      - web
+      - db
+    profiles:
+      - queue
+  scheduler:
+    <<: *php-app
+    container_name: ${APP_NAME}-scheduler
+    user: root
+    command: supervisord -c /etc/supervisor/scheduler.conf
+    volumes:
+      - ./:/var/www
+      - ./docker/php/php.ini:/usr/local/etc/php/conf.d/php.ini
+      - ./docker/php/supervisor/scheduler.conf:/etc/supervisor/scheduler.conf:ro
+      - ./docker/php/crontab/scheduler:/etc/crontabs/root:ro
+    networks:
+      - web
+      - db
+    profiles:
+      - cron
+  db:
+    image: postgres:15-alpine
+    container_name: ${APP_NAME}-db
+    restart: unless-stopped
+    volumes:
+      - db:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks:
+      - db
+    healthcheck:
+      test: pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    container_name: ${APP_NAME}-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    entrypoint: /usr/local/bin/redis-entrypoint.sh
+    volumes:
+      - redis:/data
+      - ./docker/redis/entrypoint.sh:/usr/local/bin/redis-entrypoint.sh:ro
+      - ./docker/redis/healthcheck.sh:/usr/local/bin/redis-healthcheck.sh:ro
+    networks:
+      - db
+    healthcheck:
+      test: [ "CMD", "/usr/local/bin/redis-healthcheck.sh" ]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:v1.30.4
+    container_name: ${APP_NAME}-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "${MAIL_PORT}:1025"
+    volumes:
+      - mailpit:/data
+    networks:
+      - web
+
+networks:
+  web:
+    driver: bridge
+  db:
+    driver: bridge
+
+volumes:
+  db:
+    driver: local
+  redis:
+    driver: local
+  mailpit:
+    driver: local
