@@ -1,6 +1,8 @@
 # docker-starter-kit
 
-Набір готових Docker-оточень для різних стеків. Кожен стек живе у власній гілці — обираєте потрібну і робите `git checkout`.
+Набір готових Docker-оточень для різних стеків. Кожен стек живе у власній гілці — обираєте потрібну і завантажуєте архів, `git clone` не потрібен.
+
+`main` містить лише цей опис — робочого коду тут немає.
 
 ## Гілки
 
@@ -11,8 +13,6 @@
 | `laravel-sqlite` | Laravel + Nginx + PHP-FPM + SQLite |
 | `opencart` | OpenCart + Nginx + PHP-FPM + MySQL/MariaDB |
 | `wordpress` | WordPress + Nginx + PHP-FPM + MySQL/MariaDB |
-
-`main` містить лише цей опис — робочого коду тут немає.
 
 ## Використання
 
