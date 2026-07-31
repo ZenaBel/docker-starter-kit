@@ -1,0 +1,26 @@
+# VCS / IDE
+.git
+.gitattributes
+.gitignore
+.idea
+.vscode
+
+# Environment (секрети не тягнемо в build-контекст)
+.env
+.env.*
+!.env.example
+
+# Dependencies
+/vendor/
+/node_modules/
+
+# Logs
+storage/logs/
+*.log
+
+# Docs
+*.md
+
+# OS
+.DS_Store
+Thumbs.db
